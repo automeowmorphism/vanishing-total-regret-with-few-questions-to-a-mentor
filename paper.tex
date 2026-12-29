@@ -33,18 +33,21 @@
 
 \title{Vanishing total regret with few questions to a mentor}
 \thanks{GPT-6.3 Astra of OpenAI found the condition of Theorem~\ref{main}, the class of Theorem~\ref{vcthree}, the classes and bounds of Theorem~\ref{vclimit} and the first proofs for convex regions in the plane and for half-spaces, with proofs on paper. Claude Opus 5.6 of Anthropic found the reduction by random questions and an equivalent condition independently, proposed that convex regions separate the plane from space, found the shorter proofs of Theorem~\ref{shapes} given here, wrote the formal statements and proofs in Lean, and wrote this paper. The results have not been peer reviewed.}
+\date{December 2026}
+\subjclass[2020]{Primary 68Q32; Secondary 68T05, 91A20}
+\keywords{online learning, asking for help, VC dimension, Littlestone dimension}
 
 \begin{document}
 
 \begin{abstract}
-We characterize the policy classes for which an agent that may ask a mentor for help can have expected total regret tending to zero against every adaptive adversary, while the expected fraction of rounds with a question vanishes. The setting is due to Plaut, Zhu and Russell (2025): the agent never sees its payoffs, but an action of the mentor at a nearby input loses little. They proved that finite Littlestone dimension is sufficient for two actions on bounded subsets of Euclidean space, and left open whether finite VC dimension is. We show that it is not, already for a class of VC dimension~3 on an interval. The exact condition bounds the mean depth of finite trees in which at each node every action is costly on average for the policies below it. It gives the largest VC dimension that is always sufficient on such sets, which is 2 on a line and 1 in higher dimensions. On a cube, half-spaces satisfy the condition in every dimension, and arbitrary convex regions satisfy it only in dimension at most two, although their VC dimension is already infinite in the plane. The main theorems are formalized in Lean~4 with Mathlib.
+We characterize the policy classes for which an agent that may ask a mentor for help can have expected total regret tending to zero against every adaptive adversary, while the expected fraction of rounds with a question tends to zero. In this setting of Plaut, Zhu and Russell (arXiv:2402.08062), the agent never sees its payoffs, but an action of the mentor at a nearby input loses little. For two actions on bounded subsets of Euclidean space, they proved that finite Littlestone dimension is sufficient, and in 2024 they left open whether finite VC dimension is. We show that it is not, already for a class of VC dimension~3 on an interval. The largest VC dimension that is always sufficient on such sets is 2 on the line and 1 in higher dimensions. The exact condition bounds the mean depth of finite trees in which at each node every action is costly on average for the policies below it. On a cube, half-spaces satisfy it in every dimension, and arbitrary convex regions satisfy it only in dimension at most two. The main theorems are formalized in Lean~4 with Mathlib.
 \end{abstract}
 
 \maketitle
 
 \section{Introduction}
 
-An agent acts in $T$ rounds. In each round it sees an input and either chooses an action itself or asks a mentor, who then acts. The agent wants to become self-sufficient, so the fraction of rounds with a question should tend to zero as $T$ grows. It also wants to avoid even a single disaster, so its \emph{total} loss compared with the mentor, and not only the average loss, should tend to zero. It never sees its payoffs. It can use two facts: what the mentor does at a nearby input is almost as good as what the mentor does at the present one, and the mentor follows a policy from a known class $\cH$. Plaut, Zhu and Russell introduced this problem \cite{PZR}. With Li\'evano-Karim they used it for learning in environments with irreversible dynamics \cite{PLZR}. We determine the classes $\cH$ for which such an agent exists.
+An agent acts in $T$ rounds. In each round it sees an input and either chooses an action itself or asks a mentor, who then acts. The agent wants to become self-sufficient, so the fraction of rounds with a question should tend to zero as $T$ grows. It also wants to avoid even a single disaster, so its \emph{total} loss compared with the mentor, and not only the average loss, should tend to zero. It never sees its payoffs. It can use two facts: what the mentor does at a nearby input is almost as good as what the mentor does at the present one, and the mentor follows a policy from a known class $\cH$. Plaut, Zhu and Russell introduced this problem \cite{PZR}. With Li\'evano-Karim they used it for learning in environments with irreversible dynamics \cite{PLZR}. We determine the classes $\cH$ for which such an agent exists. In particular, finite VC dimension is not sufficient, which settles a question that they left open.
 
 \subsection*{The problem}
 Let $\X$ be a metric space, $\Y$ a finite set of actions, $\cH$ a set of functions $\X\to\Y$, and $L>0$. In \cite{PZR} the space is a subset of $\R^n$. The adversary first chooses the mentor's policy $f\in\cH$. In round $t$ it chooses an input $x_t\in\X$ and a payoff function $\mu_t\colon\X\times\Y\to[0,1]$, which may depend on the agent's decisions in earlier rounds. The payoffs must satisfy \emph{local generalization}:
@@ -56,7 +59,17 @@ The agent knows $\cH$, $L$ and $T$. It sees $x_t$ and then either plays some $a_
 We say that $\cH$ is \emph{learnable with few questions} if there are randomized agents, one for each $T$, whose expected regret is at most $e(T)$ and whose expected number of questions is at most $q(T)$ against every adversary, where $e(T)\to0$ and $q(T)/T\to0$. For the multiplicative regret this refers to a given $\mu_0$. It follows from Theorem~\ref{main} that the choice of $\mu_0\in(0,1]$ does not matter.
 
 \subsection*{The question}
-Plaut, Zhu and Russell show that some classes are not learnable with few questions \cite[Section~4]{PZR}. For two actions and bounded $\X\subset\R^n$ they prove that finite Littlestone dimension is sufficient, and that finite VC dimension is sufficient if the inputs are drawn from distributions that are not too concentrated \cite[Section~5]{PZR}; for more actions see \cite[Appendix~D]{PZR}. On the line they also treat policies with a bounded number of intervals, which may have infinite Littlestone dimension \cite[Appendix~E]{PZR}. In their conclusion they write: ``we have not resolved whether our problem is tractable for finite VC dimension and fully adversarial inputs''. The answer is that finite VC dimension is not sufficient in general. The following theorem gives the exact condition for every class.
+Plaut, Zhu and Russell show that some classes are not learnable with few questions \cite[Section~4]{PZR}. For two actions and bounded $\X\subset\R^n$ they prove that finite Littlestone dimension is sufficient, and that finite VC dimension is sufficient if the inputs are drawn from distributions that are not too concentrated \cite[Section~5]{PZR}; for more actions see \cite[Appendix~D]{PZR}. On the line they also treat policies with a bounded number of intervals, which may have infinite Littlestone dimension \cite[Appendix~E]{PZR}. In their conclusion they write: ``we have not resolved whether our problem is tractable for finite VC dimension and fully adversarial inputs''. The answer is that finite VC dimension is not sufficient in general. Here the actions are $0$ and $1$, and a policy is the indicator function of a subset of $\X$.
+
+\begin{maintheorem}\label{vcthree}
+There is a class $\cH$ of VC dimension $3$ on $\X=[0,1]$ with the following property for $L=1$. If an agent asks at most $q$ questions in expectation in $T\ge1$ rounds, against every adversary, then some adversary makes its expected regret at least
+\[
+\tfrac18\Bigl(1-\frac qT\Bigr).
+\]
+The payoffs of this adversary all lie in $[\frac12,1]$, and the bound holds for this adversary and both regrets. In particular $\cH$ is not learnable with few questions.
+\end{maintheorem}
+
+Which classes are learnable with few questions, then? Theorem~\ref{main} gives the exact condition for every class.
 
 \subsection*{The condition}
 Suppose that the mentor's policy is $f$ and the agent plays $a$ at $x$. By \eqref{eq:lg}, the additive regret of this round is at most
@@ -83,15 +96,7 @@ Let $\X$ be a metric space, $\Y$ a finite set, $\cH$ a set of functions $\X\to\Y
 In particular the two regrets lead to the same classes. The condition does not mention agents, probabilities or payoffs. In this it resembles the Littlestone dimension, which is the largest depth of a complete binary tree, with two different actions at the two edges below each node, whose branches are all realized by policies in $\cH$. If each wrong action costs $1$, whatever the inputs, then finite Littlestone dimension is the exact condition under which the error rate and the question rate can both vanish \cite{RTTKB}. Here the total loss, and not its rate, has to vanish. In return, a wrong action costs little if its own region is near. The balanced trees keep track of the costs. They may be lopsided, so that they also capture rare and expensive mistakes.
 
 \subsection*{VC dimension}
-In the remaining theorems there are two actions, $\Y=\{0,1\}$, and a policy is the indicator function of a subset of $\X$.
-
-\begin{maintheorem}\label{vcthree}
-There is a class $\cH$ of VC dimension $3$ on $\X=[0,1]$ with the following property for $L=1$. If an agent asks at most $q$ questions in expectation in $T\ge1$ rounds, against every adversary, then some adversary makes its expected regret at least
-\[
-\tfrac18\Bigl(1-\frac qT\Bigr).
-\]
-The payoffs of this adversary all lie in $[\frac12,1]$, and the bound holds for this adversary and both regrets. In particular $\cH$ is not learnable with few questions.
-\end{maintheorem}
+In the remaining theorems there are again two actions, $\Y=\{0,1\}$. By Theorem~\ref{vcthree}, VC dimension $3$ is not always sufficient, not even on an interval. The next theorem treats smaller VC dimensions.
 
 \begin{maintheorem}\label{vclimit}
 Let $n\ge0$ and $L>0$.
@@ -129,7 +134,7 @@ Devulapalli and Hanneke \cite{DH} study learners that see a data stream only at 
 
 The mean depth of a tree appears in the work of Filmus, Hanneke, Mehalel and Moran \cite{FHMM}, who show that the optimal expected number of mistakes of a randomized learner is half the supremum of the average depths of shattered trees, for branches that turn at random with equal probabilities. Here the leaves have equal weights instead. Zhang and Chaudhuri \cite{ZC} characterize the number of abstentions needed for a given number of mistakes by trees. An online problem with labels revealed only on abstention is studied in \cite{GKCS}. Guruganesh, Liu, Schneider and Wang \cite{GLSW} consider the distance to the region of the chosen label as a loss, with the correct label revealed in every round. They give an algorithm for linear classifiers whose total loss is bounded independently of $T$, and prove that if the space is divided into unknown convex regions, even into two, the total loss can grow with $T$ in high dimensions. They do not ask for a total loss that tends to zero. For regret bounds in terms of the VC dimension against comparison policies that are constant near the inputs see \cite{MSZ}.
 
-New here, as far as we know, are Theorems~\ref{main}--\ref{shapes}. We looked for earlier answers on the web and in the papers that we cite, and found none, but we may have missed some.
+New here, as far as we know, are Theorems~\ref{vcthree}--\ref{shapes}. We looked for earlier answers on the web and in the papers that we cite, and found none, but we may have missed some.
 
 \subsection*{Conventions}
 The agent and the adversary may use arbitrary functions; there are no measurability conditions. The adversary's choices are functions of the agent's earlier decisions. A bound on the expected regret or the expected number of questions that holds against all of them also holds, by averaging, if one of finitely many such adversaries is drawn at random before play. The agent knows the class, $L$ and the number of rounds. The algorithm in \cite{PZR} does not need to know $L$. The class, $L$ and $\mu_0$ do not change with $T$, while the hardest policy may.
@@ -139,7 +144,7 @@ These conventions make the negative results stronger, since they exclude agents 
 Parts (i) and (ii) of Theorem~\ref{vclimit} do not hold for all unbounded sets. For example, let $\X=\N$ with the usual distance and $L=1$, and let $\cH$ consist of the indicator functions of single points. This class has VC dimension $1$. Let $N\ge2$. For the $N$ policies of the points $1,\dots,N$, the tree that tests $1,2,\dots,N-1$ in this order and stops at the first answer $1$ is balanced at scale $\frac1N$, because every wrong action costs $1$ and each action is wrong for some policy below each internal node. Its mean depth is at least $\frac N2$. So $r\,D(r)$ does not tend to zero.
 
 \subsection*{Outline}
-Section~\ref{sec:suff} proves that the condition of Theorem~\ref{main} is sufficient, and Section~\ref{sec:nec} that it is necessary. Section~\ref{sec:example} works out thresholds on the interval as an example. Section~\ref{sec:three} contains the class of VC dimension~3, Section~\ref{sec:one} the case of VC dimension at most~1, Section~\ref{sec:two} the case of VC dimension at most~2 on the line, and Section~\ref{sec:plane} the class of VC dimension~2 in the plane. Section~\ref{sec:cert} gives a sufficient condition in terms of entropy, from which Section~\ref{sec:shapes} deduces the positive parts of Theorem~\ref{shapes}; Section~\ref{sec:convex} has its negative part. Section~\ref{sec:lean} describes the formal proof.
+Section~\ref{sec:suff} proves that the condition of Theorem~\ref{main} is sufficient, and Section~\ref{sec:nec} that it is necessary. Section~\ref{sec:example} works out thresholds on the interval as an example. Section~\ref{sec:three} contains the class of VC dimension~3, Section~\ref{sec:one} the case of VC dimension at most~1, Section~\ref{sec:two} the case of VC dimension at most~2 on the line, and Section~\ref{sec:plane} the class of VC dimension~2 in the plane. Section~\ref{sec:cert} gives a sufficient condition in terms of entropy, from which Section~\ref{sec:shapes} deduces the positive parts of Theorem~\ref{shapes}; Section~\ref{sec:convex} has its negative part. Section~\ref{sec:lean} describes the formal proof, and Section~\ref{sec:ai} the use of AI.
 
 \section{The condition is sufficient}\label{sec:suff}
 
@@ -198,7 +203,7 @@ If $r\,D(r)\to0$ as $r\to0$, then $\cH$ is learnable with few questions, for bot
 \end{proposition}
 
 \begin{proof}
-Let $\delta>0$, $\eta=\delta/(4(|\Y|+1))$ and $r=\eta/T$. For large $T$ we have $rD(r)\le\eta^2$, that is, $D(r)/T\le\eta$. Lemma~\ref{lem:table} with $n=T$, $q=1/T$ and $\eps=\eta$ gives a table that pays at most $(|\Y|+1)(2\eta+\eta+\eta)=\delta$ on every play of length at most $T$. As $\delta$ was arbitrary, there are numbers $B_T\in(0,1]$ with $B_T\to0$ and, for all large $T$, tables that pay at most $B_T$ on these plays. Lemma~\ref{lem:agent} with $p=\sqrt{B_T}$ gives the agents for large $T$. For the other $T$ the agent always asks.
+Let $\delta>0$, $\eta=\delta/(4(|\Y|+1))$ and $r=\eta/T$. For large $T$ we have $rD(r)\le\eta^2$, that is, $D(r)/T\le\eta$. Lemma~\ref{lem:table} with $n=T$, $q=1/T$ and $\eps=\eta$ gives a table that pays at most $(|\Y|+1)(2\eta+\eta+\eta)=\delta$ on every play of length at most $T$. Since $\delta$ was arbitrary, there are numbers $B_T\in(0,1]$ with $B_T\to0$ and, for all large $T$, tables that pay at most $B_T$ on these plays. Lemma~\ref{lem:agent} with $p=\sqrt{B_T}$ gives the agents for large $T$. For the other $T$ the agent always asks.
 \end{proof}
 
 \section{The condition is necessary}\label{sec:nec}
@@ -246,7 +251,7 @@ For thresholds, $D(r)\le5/\sqrt r$.
 \begin{proof}
 Consider a node of a balanced tree with the point $x$, and suppose that the thresholds below it lie in an interval of length $\ell$, which $x$ divides into a left part of length $y$ and a right part of length $z$. The policies with $f_\theta(x)=1$ have $\theta\le x$, and the action $0$ costs them at most $x-\theta\le y$. The others are not charged for this action. If $\alpha$ is the fraction of leaves with $\theta\le x$, then condition (ii) implies $r\le\alpha y$, and in the same way $r\le(1-\alpha)z$.
 
-We show by induction that a balanced tree whose thresholds lie in an interval of length $\ell$ has mean depth at most $F(\ell)=5\sqrt{\ell/r}$. This is clear for a leaf. For an internal node we need
+We show by induction that a balanced tree whose thresholds lie in an interval of length $\ell$ has mean depth at most $F(\ell)=5\sqrt{\ell/r}$. This holds for a leaf, whose depth is $0$. For an internal node we need
 \[
 \alpha\bigl(F(\ell)-F(y)\bigr)+(1-\alpha)\bigl(F(\ell)-F(z)\bigr)\ge1 .
 \]
@@ -341,7 +346,7 @@ The nodes that are not low contribute at most $\frac Cs+\frac sr\cdot\frac{2C}{s
 \begin{proof}
 Let $v$ be a node with the point $x$ that is not low. Suppose first that for each action some policy below $v$ has a cost of at least $s$. Then each action is done on the whole $s$-cell of $x$ by some policy below $v$. So this cell contains no point at which all policies below $v$ agree, but after $v$ it does. On each branch there are at most $C/s$ nodes of this kind.
 
-Otherwise all costs of some action $a$ are less than $s$. As $v$ is not low, the action $1-a$ costs at least $s'$ for some policy below $v$. This policy does $a$ on the whole $s'$-cell of $x$. As in Section~\ref{sec:one}, the pair of this cell and the action $1-a$ is not settled below $v$, and it is settled on the side of $1-a$. The costs of $a$ are less than $s$, and they are zero on the side of $a$. So by condition (ii) the number of leaves on the side of $1-a$ is at least $\frac rs$ times the number of all leaves below $v$. We charge $\frac sr$ to each leaf on this side. Each leaf is charged at most $2C/s'$ times.
+Otherwise all costs of some action $a$ are less than $s$. Since $v$ is not low, the action $1-a$ costs at least $s'$ for some policy below $v$. This policy does $a$ on the whole $s'$-cell of $x$. As in Section~\ref{sec:one}, the pair of this cell and the action $1-a$ is not settled below $v$, and it is settled on the side of $1-a$. The costs of $a$ are less than $s$, and they are zero on the side of $a$. So by condition (ii) the number of leaves on the side of $1-a$ is at least $\frac rs$ times the number of all leaves below $v$. We charge $\frac sr$ to each leaf on this side. Each leaf is charged at most $2C/s'$ times.
 \end{proof}
 
 \begin{lemma}\label{lem:low}
@@ -420,7 +425,7 @@ D(r)\le4m+\frac8{r\log2}\sum_{j>J}8^{-j}\log K_j .
 \end{equation}
 Then the upper limit of $r\,D(r)$ is at most $12\sum_{j>J}8^{-j}\log K_j$ for every $J$, and so it is zero.
 
-Let $v$ be an internal node of a balanced tree with the point $x$, let $b$ be an action that at most half of the $N_v$ leaves below $v$ do at $x$, and let $u$ be a random leaf below $v$. Suppose first that some policy $f$ of a leaf below $v$ with $f(x)=b$ has $c_f(x,1-b)\ge8^{-J}$. As in Section~\ref{sec:one}, the pair of the cell of $x$ and the action $1-b$ is then newly settled on the side of $1-b$, which has at least half of the leaves. We charge $2$ to each of these leaves. As there are $2m$ pairs, each leaf is charged at most $4m$ in total.
+Let $v$ be an internal node of a balanced tree with the point $x$, let $b$ be an action that at most half of the $N_v$ leaves below $v$ do at $x$, and let $u$ be a random leaf below $v$. Suppose first that some policy $f$ of a leaf below $v$ with $f(x)=b$ has $c_f(x,1-b)\ge8^{-J}$. As in Section~\ref{sec:one}, the pair of the cell of $x$ and the action $1-b$ is then newly settled on the side of $1-b$, which has at least half of the leaves. We charge $2$ to each of these leaves. Since there are $2m$ pairs, each leaf is charged at most $4m$ in total.
 
 Otherwise the costs $c_f(x,1-b)$ of these policies are less than $8^{-J}$. Let $\rho_j$ be the fraction of the leaves below $v$ with $f_u(x)=b$ and $c_{f_u}(x,1-b)\ge8^{-j}$. Each of these costs that is at least $r$ lies in $[8^{-j},8\cdot8^{-j})$ for some $j>J$. So condition (ii) gives
 \begin{equation}\label{eq:scales}
@@ -473,14 +478,14 @@ In dimension $n$ a grid of dimension $n-1$ in a small box gives about $\delta^{-
 
 \section{The formal proof}\label{sec:lean}
 
-Theorems~\ref{main}--\ref{shapes} are formalized in Lean~4 with Mathlib and Tau Ceti, from which the definition of the VC dimension is taken. The formal proof follows the sections above. The statements, with all definitions that they use, are in one separate file of about 240 lines. The formal proof uses only Lean's standard axioms: propositional extensionality, quotient soundness and choice. The names of the statements are as follows.
+Theorems~\ref{vcthree}--\ref{shapes} are formalized in Lean~4 \cite{Lean4} with Mathlib \cite{Mathlib} and Tau Ceti, from which the definition of the VC dimension is taken. The formal proof follows the sections above. The statements, with all definitions that they use, are in one separate file of about 240 lines. The formal proof uses only Lean's standard axioms: propositional extensionality, quotient soundness and choice. The names of the statements are as follows.
 \par\bigskip
 \begin{center}
 \footnotesize
 \begin{tabular}{@{}ll@{}}
 \toprule
-Theorem~\ref{main}&\texttt{AskingForHelp.possible\_iff}\\
 Theorem~\ref{vcthree}&\texttt{AskingForHelp.vc\_three\_lower\_bound}, \texttt{AskingForHelp.vc\_three\_not\_possible}\\
+Theorem~\ref{main}&\texttt{AskingForHelp.possible\_iff}\\
 Theorem~\ref{vclimit}(i)&\texttt{AskingForHelp.vc\_two\_on\_line\_possible}\\
 Theorem~\ref{vclimit}(ii)&\texttt{AskingForHelp.vc\_one\_possible}\\
 Theorem~\ref{vclimit}(iii)&\texttt{AskingForHelp.vc\_two\_not\_possible}\\
@@ -496,6 +501,10 @@ In Lean, ``learnable with few questions'' is called \texttt{Possible}. An agent 
 
 The formal proof does not cover the comparison of the definitions with \cite{PZR}, the remarks under ``Conventions'', Section~\ref{sec:example}, and the comments between the proofs.
 
+\section{The use of AI}\label{sec:ai}
+
+This paper, its proofs and the formal proof were written by AI models. GPT-6.3 Astra of OpenAI found the condition of Theorem~\ref{main}, the class of Theorem~\ref{vcthree}, the classes and bounds of Theorem~\ref{vclimit} and the first proofs for convex regions in the plane and for half-spaces, with proofs on paper. Claude Opus 5.6 of Anthropic found the reduction by random questions and an equivalent condition independently, proposed that convex regions separate the plane from space, found the shorter proofs of Theorem~\ref{shapes} given here, wrote the formal statements and proofs in Lean, and wrote this paper. 
+
 \begin{thebibliography}{99}
 \bibitem{Bro} E.~M.~Bronshtein, \emph{$\varepsilon$-entropy of convex sets and functions}, Siberian Mathematical Journal 17 (1976), 393--398.
 \bibitem{DH} P.~Devulapalli and S.~Hanneke, \emph{Learning from snapshots of discrete and continuous data streams}, Advances in Neural Information Processing Systems 37 (2024); arXiv:2412.06079.
@@ -504,6 +513,8 @@ The formal proof does not cover the comparison of the definitions with \cite{PZR
 \bibitem{GKCS} A.~Gangrade, A.~Kag, A.~Cutkosky and V.~Saligrama, \emph{Online selective classification with limited feedback}, Advances in Neural Information Processing Systems 34 (2021); arXiv:2110.14243.
 \bibitem{GLSW} G.~Guruganesh, A.~Liu, J.~Schneider and J.~Wang, \emph{Margin-independent online multiclass learning via convex geometry}, Advances in Neural Information Processing Systems 34 (2021); arXiv:2111.08057.
 \bibitem{HP} D.~Helmbold and S.~Panizza, \emph{Some label efficient learning results}, Proceedings of the Tenth Annual Conference on Computational Learning Theory (1997), 218--230.
+\bibitem{Lean4} L.~de~Moura and S.~Ullrich, \emph{The Lean~4 theorem prover and programming language}, in: Automated Deduction -- CADE~28, Lecture Notes in Comput. Sci.~12699, Springer, 2021, 625--635.
+\bibitem{Mathlib} The mathlib Community, \emph{The Lean mathematical library}, in: Proceedings of the 9th ACM SIGPLAN International Conference on Certified Programs and Proofs (CPP 2020), ACM, 2020, 367--381.
 \bibitem{MSZ} O.~Montasser, A.~Shetty and N.~Zhivotovskiy, \emph{Beyond worst-case online classification: VC-based regret bounds for relaxed benchmarks}, arXiv:2504.10598.
 \bibitem{PLZR} B.~Plaut, J.~Li\'evano-Karim, H.~Zhu and S.~Russell, \emph{Safe learning under irreversible dynamics via asking for help}, arXiv:2502.14043; to appear in the Journal of Machine Learning Research.
 \bibitem{PZR} B.~Plaut, H.~Zhu and S.~Russell, \emph{Avoiding catastrophe in online learning by asking for help}, Proceedings of the 42nd International Conference on Machine Learning (2025); arXiv:2402.08062v6.

@@ -37,4 +37,6 @@ To check that the proof matches the challenge file and uses only the standard ax
 
     lake comparator --config comparator.json
 
+The VC dimension comes from [Tau Ceti](https://github.com/TauCetiProject/TauCeti). The first build compiles the part of it that is used, which takes a few minutes.
+
 If you're working on this problem, know of earlier work, or spot an error, please open an issue. Released under the [Apache 2.0 licence](LICENSE).
