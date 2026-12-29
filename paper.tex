@@ -1,0 +1,517 @@
+\documentclass[11pt]{amsart}
+\usepackage{amssymb}
+\usepackage[no-math]{fontspec}
+\setmonofont{DejaVuSansMono.ttf}[Scale=0.74]
+\usepackage{microtype,enumitem,booktabs}
+\usepackage[margin=1.1in]{geometry}
+\usepackage[hidelinks,pdfauthor={}]{hyperref}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{maintheorem}{Theorem}
+\renewcommand{\themaintheorem}{\Alph{maintheorem}}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\setlist[enumerate,1]{label=\textup{(\roman*)},leftmargin=2.2em}
+\numberwithin{equation}{section}
+
+\newcommand{\R}{\mathbb R}
+\newcommand{\N}{\mathbb N}
+\newcommand{\E}{\mathbb E}
+\renewcommand{\P}{\mathbb P}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\X}{\mathcal X}
+\newcommand{\Y}{\mathcal Y}
+\newcommand{\cH}{\mathcal H}
+\newcommand{\ask}{\mathord{?}}
+\newcommand{\dist}{\operatorname{dist}}
+\newcommand{\VC}{\operatorname{VC}}
+\newcommand{\fl}[1]{\lfloor #1\rfloor}
+
+\title{Vanishing total regret with few questions to a mentor}
+\thanks{GPT-6.3 Astra of OpenAI found the condition of Theorem~\ref{main}, the class of Theorem~\ref{vcthree}, the classes and bounds of Theorem~\ref{vclimit} and the first proofs for convex regions in the plane and for half-spaces, with proofs on paper. Claude Opus 5.6 of Anthropic found the reduction by random questions and an equivalent condition independently, proposed that convex regions separate the plane from space, found the shorter proofs of Theorem~\ref{shapes} given here, wrote the formal statements and proofs in Lean, and wrote this paper. The results have not been peer reviewed.}
+
+\begin{document}
+
+\begin{abstract}
+We characterize the policy classes for which an agent that may ask a mentor for help can have expected total regret tending to zero against every adaptive adversary, while the expected fraction of rounds with a question vanishes. The setting is due to Plaut, Zhu and Russell (2025): the agent never sees its payoffs, but an action of the mentor at a nearby input loses little. They proved that finite Littlestone dimension is sufficient for two actions on bounded subsets of Euclidean space, and left open whether finite VC dimension is. We show that it is not, already for a class of VC dimension~3 on an interval. The exact condition bounds the mean depth of finite trees in which at each node every action is costly on average for the policies below it. It gives the largest VC dimension that is always sufficient on such sets, which is 2 on a line and 1 in higher dimensions. On a cube, half-spaces satisfy the condition in every dimension, and arbitrary convex regions satisfy it only in dimension at most two, although their VC dimension is already infinite in the plane. The main theorems are formalized in Lean~4 with Mathlib.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+
+An agent acts in $T$ rounds. In each round it sees an input and either chooses an action itself or asks a mentor, who then acts. The agent wants to become self-sufficient, so the fraction of rounds with a question should tend to zero as $T$ grows. It also wants to avoid even a single disaster, so its \emph{total} loss compared with the mentor, and not only the average loss, should tend to zero. It never sees its payoffs. It can use two facts: what the mentor does at a nearby input is almost as good as what the mentor does at the present one, and the mentor follows a policy from a known class $\cH$. Plaut, Zhu and Russell introduced this problem \cite{PZR}. With Li\'evano-Karim they used it for learning in environments with irreversible dynamics \cite{PLZR}. We determine the classes $\cH$ for which such an agent exists.
+
+\subsection*{The problem}
+Let $\X$ be a metric space, $\Y$ a finite set of actions, $\cH$ a set of functions $\X\to\Y$, and $L>0$. In \cite{PZR} the space is a subset of $\R^n$. The adversary first chooses the mentor's policy $f\in\cH$. In round $t$ it chooses an input $x_t\in\X$ and a payoff function $\mu_t\colon\X\times\Y\to[0,1]$, which may depend on the agent's decisions in earlier rounds. The payoffs must satisfy \emph{local generalization}:
+\begin{equation}\label{eq:lg}
+|\mu_t(x,f(x))-\mu_t(x,f(z))|\le L\,d(x,z)\qquad\text{for all }x,z\in\X .
+\end{equation}
+The agent knows $\cH$, $L$ and $T$. It sees $x_t$ and then either plays some $a_t\in\Y$ or asks. If it asks, it is told $f(x_t)$ and plays $a_t=f(x_t)$. The \emph{additive regret} is $\sum_t\bigl(\mu_t(x_t,f(x_t))-\mu_t(x_t,a_t)\bigr)$. The \emph{multiplicative regret} is $\sum_t\bigl(\log\mu_t(x_t,f(x_t))-\log\mu_t(x_t,a_t)\bigr)$, and it is infinite if some payoff of the agent is zero. Its expectation is infinite if this happens with positive probability. For the multiplicative regret the mentor's payoffs $\mu_t(x_t,f(x_t))$ must always be at least some fixed $\mu_0\in(0,1]$, which the agent knows. If $\mu_t(x_t,a_t)$ is the probability of avoiding a catastrophe in round $t$ given that there was none before, then a small multiplicative regret means that the agent avoids catastrophe almost as reliably as the mentor would on the same inputs \cite[Section~3]{PZR}.
+
+We say that $\cH$ is \emph{learnable with few questions} if there are randomized agents, one for each $T$, whose expected regret is at most $e(T)$ and whose expected number of questions is at most $q(T)$ against every adversary, where $e(T)\to0$ and $q(T)/T\to0$. For the multiplicative regret this refers to a given $\mu_0$. It follows from Theorem~\ref{main} that the choice of $\mu_0\in(0,1]$ does not matter.
+
+\subsection*{The question}
+Plaut, Zhu and Russell show that some classes are not learnable with few questions \cite[Section~4]{PZR}. For two actions and bounded $\X\subset\R^n$ they prove that finite Littlestone dimension is sufficient, and that finite VC dimension is sufficient if the inputs are drawn from distributions that are not too concentrated \cite[Section~5]{PZR}; for more actions see \cite[Appendix~D]{PZR}. On the line they also treat policies with a bounded number of intervals, which may have infinite Littlestone dimension \cite[Appendix~E]{PZR}. In their conclusion they write: ``we have not resolved whether our problem is tractable for finite VC dimension and fully adversarial inputs''. The answer is that finite VC dimension is not sufficient in general. The following theorem gives the exact condition for every class.
+
+\subsection*{The condition}
+Suppose that the mentor's policy is $f$ and the agent plays $a$ at $x$. By \eqref{eq:lg}, the additive regret of this round is at most
+\begin{equation}\label{eq:cost}
+c_f(x,a)=\min\bigl(1,\;L\,\dist(x,f^{-1}(a))\bigr),
+\end{equation}
+where the distance to the empty set is infinite. We call this number the \emph{cost} of $a$ at $x$ for $f$. It is zero if $a=f(x)$. The payoffs $\mu(x,a)=1-c_f(x,a)$ satisfy \eqref{eq:lg}, so the adversary can make the additive regret equal to the full cost.
+
+\begin{definition}\label{def:tree}
+Consider a finite rooted tree in which each internal node $v$ has a point $x_v\in\X$, each leaf $u$ has a policy $f_u\in\cH$, and each edge from a node to a child has an action as its label. Policies may repeat, and different edges at a node may have the same label. Let $N_v$ be the number of leaves below $v$. The tree is \emph{balanced at scale $r>0$} if at every internal node $v$
+\begin{enumerate}
+\item each leaf $u$ below $v$ satisfies $f_u(x_v)=a$, where $a$ is the label of the edge from $v$ towards $u$;
+\item each action $a\in\Y$ satisfies $\sum_u\fl{c_{f_u}(x_v,a)/r}\ge N_v$, where $u$ runs over the leaves below $v$.
+\end{enumerate}
+Let $D(r)\in[0,\infty]$ be the supremum of the mean depth of the leaves, over all trees that are balanced at scale $r$, and $D(r)=0$ if $\cH$ is empty.
+\end{definition}
+
+Condition (ii) says that at $v$ every action is costly on average. It implies that for a random leaf below $v$ the expected cost of each action is at least $r$, and it holds as soon as these expected costs are at least $2r$. The integer parts make the condition a statement about counting.
+
+\begin{maintheorem}\label{main}
+Let $\X$ be a metric space, $\Y$ a finite set, $\cH$ a set of functions $\X\to\Y$ and $L>0$. For each of the two regrets, and every $\mu_0\in(0,1]$ in the case of the multiplicative regret, $\cH$ is learnable with few questions if and only if $r\,D(r)\to0$ as $r\to0$ from above.
+\end{maintheorem}
+
+In particular the two regrets lead to the same classes. The condition does not mention agents, probabilities or payoffs. In this it resembles the Littlestone dimension, which is the largest depth of a complete binary tree, with two different actions at the two edges below each node, whose branches are all realized by policies in $\cH$. If each wrong action costs $1$, whatever the inputs, then finite Littlestone dimension is the exact condition under which the error rate and the question rate can both vanish \cite{RTTKB}. Here the total loss, and not its rate, has to vanish. In return, a wrong action costs little if its own region is near. The balanced trees keep track of the costs. They may be lopsided, so that they also capture rare and expensive mistakes.
+
+\subsection*{VC dimension}
+In the remaining theorems there are two actions, $\Y=\{0,1\}$, and a policy is the indicator function of a subset of $\X$.
+
+\begin{maintheorem}\label{vcthree}
+There is a class $\cH$ of VC dimension $3$ on $\X=[0,1]$ with the following property for $L=1$. If an agent asks at most $q$ questions in expectation in $T\ge1$ rounds, against every adversary, then some adversary makes its expected regret at least
+\[
+\tfrac18\Bigl(1-\frac qT\Bigr).
+\]
+The payoffs of this adversary all lie in $[\frac12,1]$, and the bound holds for this adversary and both regrets. In particular $\cH$ is not learnable with few questions.
+\end{maintheorem}
+
+\begin{maintheorem}\label{vclimit}
+Let $n\ge0$ and $L>0$.
+\begin{enumerate}
+\item If $\X\subset\R$ is bounded, then every nonempty class of VC dimension at most $2$ on $\X$ is learnable with few questions.
+\item If $\X\subset\R^n$ is bounded, then every nonempty class of VC dimension at most $1$ on $\X$ is learnable with few questions.
+\item If $n\ge2$, then there are a bounded countable set $\X\subset\R^n$ and a class of VC dimension $2$ on $\X$ that is not learnable with few questions, whatever $L$ is.
+\end{enumerate}
+\end{maintheorem}
+
+So the largest $d$ such that VC dimension at most $d$ is always sufficient on bounded sets is $2$ on the line and $1$ in all higher dimensions. On the line this holds for every $L$: with $a=\min(1,L)$, the costs for $L$ are at least $a$ times those for $L=1$, so a tree that is balanced at scale $r$ for $L=1$ is balanced at scale $ar$ for $L$, and Theorem~\ref{main} applies to the class of Theorem~\ref{vcthree}. Finite VC dimension is not necessary either, by the next theorem. The case $n=1$ of the theorem is covered by \cite[Appendix~E]{PZR}.
+
+\begin{maintheorem}\label{shapes}
+Let $\X=[0,1]^n$ and $L>0$.
+\begin{enumerate}
+\item The class of half-spaces, that is, of the policies that do one of the two actions exactly on a set $\{x:\langle w,x\rangle\ge b\}$ with $w\in\R^n$ and $b\in\R$, is learnable with few questions for every $n$.
+\item The class of the indicator functions of all convex subsets of $\X$ is learnable with few questions if and only if $n\le2$.
+\item For $n\ge2$ the class in \textup{(ii)} has infinite VC dimension.
+\end{enumerate}
+\end{maintheorem}
+
+\subsection*{Ideas of the proofs}
+\emph{Why a few random questions are enough to learn.} An agent that asks rarely learns few labels. Suppose, however, that we have a good deterministic learner for the easier game in which the mentor's action is revealed after every round, and in which a question only costs a price of $1/T$. In each round the agent consults this learner about the current input. It asks if the learner asks, and otherwise it still asks with a small probability $p$. Only the rounds in which it asked are added to what the learner has seen. The adversary cannot foresee the additional questions. So a fraction of at least $p$ of what the learner's decisions would cost in expectation falls on rounds that the learner sees, and the total is at most $1/p$ times what the learner pays on a sequence that it sees completely. This kind of step is well known; see below.
+
+\emph{Why trees.} It remains to decide when the easier game has a learner with small total loss. By a minimax argument it is enough to do well on average over any given finite list of plays. For such a list a good learner is easy to describe. If some action is cheap on average for the plays that are still possible, then it plays this action. Otherwise it asks. The rounds in which it asks form exactly the internal nodes of balanced trees, whose leaves are the plays, and so $D(r)$ bounds the average number of questions. Conversely, a balanced tree tells the adversary what to do: choose a random leaf as the mentor's policy and show the points on the way to it. Then every action costs at least $r$ on average in every round until the leaf is reached.
+
+\emph{Why VC dimension $3$ is not sufficient.} For each $m$, place a complete binary tree of depth $m$ on the interval, so that points of different levels are at least $1/(2m)$ apart. For each branch and each default action $b\in\{0,1\}$ take the policy that shows the turns of the branch on the branch and does $b$ everywhere else. The adversary chooses the branch and $b$ independently at random, and walks down the branch. When the branch turns towards $b$, the policy does the other action only at points of other levels, and so a mistake costs at least $1/(2m)$. The agent does not know $b$, since it sees only the turns. So in each of the $m$ rounds each guess costs at least $1/(2m)$ with probability at least $\frac14$, and the total cost does not tend to zero. The class is simple nevertheless: away from a single branch, each policy is constant, and three points are the most that it can shatter.
+
+\emph{Dimension.} On the line, VC dimension $2$ restricts the policies on small intervals enough for an entropy argument. In the plane there are more small cells, and the adversary can use rare but expensive mistakes.
+
+\subsection*{Related work}
+Plaut, Zhu and Russell \cite{PZR} introduced this problem with a mentor and studied both regrets in it. Their algorithm asks at random times and at unfamiliar inputs. In \cite{PLZR} the step from labels in a few rounds to labels in all rounds is a separate reduction. That a learner can manage with labels at random times is an old idea in label-efficient prediction, which goes back to Helmbold and Panizza \cite{HP}. Rudoler et al.\ \cite[Section~2]{RTTKB} state it for every learner with a finite mistake bound: such a learner is run only on the rounds with a question, as in our proof. They also prove that the error rate and the question rate can both vanish exactly for finite Littlestone dimension when all mistakes cost the same.
+
+Devulapalli and Hanneke \cite{DH} study learners that see a data stream only at the times at which they ask. In discrete time they characterize the optimal number of mistakes for a given number of questions by trees with question nodes, and in continuous time they use random question times. Devulapalli, Wu, Grama and Szpankowski \cite{DWGS} reduce continuous-time learning with few questions to ordinary online learning. These results do not treat a loss that is given by the distance to the region of the chosen action, as here.
+
+The mean depth of a tree appears in the work of Filmus, Hanneke, Mehalel and Moran \cite{FHMM}, who show that the optimal expected number of mistakes of a randomized learner is half the supremum of the average depths of shattered trees, for branches that turn at random with equal probabilities. Here the leaves have equal weights instead. Zhang and Chaudhuri \cite{ZC} characterize the number of abstentions needed for a given number of mistakes by trees. An online problem with labels revealed only on abstention is studied in \cite{GKCS}. Guruganesh, Liu, Schneider and Wang \cite{GLSW} consider the distance to the region of the chosen label as a loss, with the correct label revealed in every round. They give an algorithm for linear classifiers whose total loss is bounded independently of $T$, and prove that if the space is divided into unknown convex regions, even into two, the total loss can grow with $T$ in high dimensions. They do not ask for a total loss that tends to zero. For regret bounds in terms of the VC dimension against comparison policies that are constant near the inputs see \cite{MSZ}.
+
+New here, as far as we know, are Theorems~\ref{main}--\ref{shapes}. We looked for earlier answers on the web and in the papers that we cite, and found none, but we may have missed some.
+
+\subsection*{Conventions}
+The agent and the adversary may use arbitrary functions; there are no measurability conditions. The adversary's choices are functions of the agent's earlier decisions. A bound on the expected regret or the expected number of questions that holds against all of them also holds, by averaging, if one of finitely many such adversaries is drawn at random before play. The agent knows the class, $L$ and the number of rounds. The algorithm in \cite{PZR} does not need to know $L$. The class, $L$ and $\mu_0$ do not change with $T$, while the hardest policy may.
+
+These conventions make the negative results stronger, since they exclude agents of every kind. The positive results say only that agents exist. They give one agent for each number of rounds, and bounds that depend on $L$ and $\mu_0$. They say nothing about computing the agents. If the inputs are drawn at random from an uncountable space and the agent has to be measurable, then further arguments would be needed.
+
+Parts (i) and (ii) of Theorem~\ref{vclimit} do not hold for all unbounded sets. For example, let $\X=\N$ with the usual distance and $L=1$, and let $\cH$ consist of the indicator functions of single points. This class has VC dimension $1$. Let $N\ge2$. For the $N$ policies of the points $1,\dots,N$, the tree that tests $1,2,\dots,N-1$ in this order and stops at the first answer $1$ is balanced at scale $\frac1N$, because every wrong action costs $1$ and each action is wrong for some policy below each internal node. Its mean depth is at least $\frac N2$. So $r\,D(r)$ does not tend to zero.
+
+\subsection*{Outline}
+Section~\ref{sec:suff} proves that the condition of Theorem~\ref{main} is sufficient, and Section~\ref{sec:nec} that it is necessary. Section~\ref{sec:example} works out thresholds on the interval as an example. Section~\ref{sec:three} contains the class of VC dimension~3, Section~\ref{sec:one} the case of VC dimension at most~1, Section~\ref{sec:two} the case of VC dimension at most~2 on the line, and Section~\ref{sec:plane} the class of VC dimension~2 in the plane. Section~\ref{sec:cert} gives a sufficient condition in terms of entropy, from which Section~\ref{sec:shapes} deduces the positive parts of Theorem~\ref{shapes}; Section~\ref{sec:convex} has its negative part. Section~\ref{sec:lean} describes the formal proof.
+
+\section{The condition is sufficient}\label{sec:suff}
+
+Write $\ask$ for the decision to ask. A \emph{table} $\tau$ assigns a decision in $\Y\cup\{\ask\}$ to every finite sequence of labelled points and every new point. It plays the game in which every label is revealed: on a sequence $x_1,\dots,x_n$ and with the policy $f$, its decision in round $t$ is $o_t=\tau\bigl((x_1,f(x_1)),\dots,(x_{t-1},f(x_{t-1}));x_t\bigr)$. For a price $q\ge0$ of a question, the table pays $q$ if $o_t=\ask$ and $c_f(x_t,o_t)$ otherwise. A \emph{play} is a pair of a policy $f\in\cH$ and a finite sequence of points.
+
+\begin{lemma}\label{lem:average}
+Let $r>0$, $D(r)<\infty$ and $q\ge0$. For every finite nonempty list of plays of length at most $n$, possibly with repetitions, there is a table that pays at most $2rn+q\,D(r)$ on average over the list.
+\end{lemma}
+
+\begin{proof}
+By induction on $n$ we construct a table together with a finite family of trees that are balanced at scale $r$. The leaves of these trees correspond to the plays, each with its policy, and the total that the table pays is at most
+\begin{equation}\label{eq:forest}
+2rn\cdot(\text{number of plays})+q\cdot(\text{sum of the depths of all leaves}).
+\end{equation}
+This proves the lemma, because the sum of the depths in a balanced tree is at most $D(r)$ times the number of its leaves.
+
+A play of length $0$ is a tree with one leaf. The other plays are grouped by their first point; let $I$ be the group with first point $x$, and split it further by the label $f(x)$. After the first round the table knows this label. The induction hypothesis, applied to the rest of the plays in each part, gives a table and a family of trees for each label. If
+\[
+\sum_{f\in I}\fl{c_f(x,a)/r}\ge|I|\qquad\text{for every action }a,
+\]
+then the table asks at $x$, and we join all trees of the group at a new root with the point $x$. The new tree is balanced. The table pays $q|I|$ in this round, and the depth of each of the $|I|$ leaves grows by $1$. Otherwise the inequality fails for some action $a$. The table plays $a$ at $x$ and pays $\sum_{f\in I}c_f(x,a)\le r\sum_{f\in I}\bigl(\fl{c_f(x,a)/r}+1\bigr)\le2r|I|$, and the trees stay as they are. In both cases \eqref{eq:forest} holds.
+\end{proof}
+
+\begin{lemma}\label{lem:table}
+Let $r>0$, $D(r)<\infty$, $q\ge0$, $n\in\N$ and $\eps>0$. Some table pays at most
+\[
+(|\Y|+1)\bigl(2rn+q\,D(r)+\eps\bigr)
+\]
+on every play of length at most $n$.
+\end{lemma}
+
+\begin{proof}
+First take finitely many plays. By Lemma~\ref{lem:average}, applied to lists with repetitions, for all rational weights on these plays, and so up to an arbitrarily small error for all weights, some table pays at most $2rn+qD(r)$ on average. If no random table paid at most $2rn+qD(r)+\eps$ on each play, then a hyperplane would separate the convex hull of the payment vectors of all tables from the vectors with all coordinates below this number. Its coefficients would be nonnegative, and as weights they would contradict the previous sentence. This gives a random table that pays at most $2rn+qD(r)+\eps$ in expectation on each of the plays. Now let $\sigma$ take, for each labelled sequence and each new point, a most likely decision of the random table. This decision has probability at least $1/(|\Y|+1)$. So in each round of each play $\sigma$ pays at most $|\Y|+1$ times what the random table pays in expectation.
+
+The set of all tables is a product of finite sets, hence compact. For each play the tables that respect the bound form a closed set, since only finitely many entries matter. We have shown that finitely many of these sets always have a common point, so all of them have one.
+\end{proof}
+
+\begin{lemma}\label{lem:agent}
+Let $T\ge1$, and let $\tau$ be a table that pays at most $B$ on every play of length at most $T$, at the price $q=1/T$ for a question. Let $p\in(0,1]$. Then some agent satisfies, against every adversary,
+\[
+\E[\textup{additive regret}]\le\frac Bp,\qquad \E[\textup{number of questions}]\le T\Bigl(\frac Bp+p\Bigr),
+\]
+and if $B<\mu_0/2$, then the expected multiplicative regret is at most $\frac2{\mu_0}\cdot\frac Bp$ for all adversaries whose mentor has payoffs at least $\mu_0$.
+\end{lemma}
+
+\begin{proof}
+The agent keeps the list $S$ of the points at which it has asked, with the answers. In each round it asks with probability $p$. With probability $1-p$ it follows the decision of $\tau$ for the list $S$ and the current point, which may be to ask as well. All answers are appended to $S$.
+
+Let $\pi_t$ be what the table pays, for the mentor's policy, for its decision in round $t$ on the present list. When the agent asks, the current point is appended to $S$, and the payment of the table on $S$ grows by $\pi_t$. This happens with probability at least $p$, whatever $\pi_t$ is. Also $\pi_t\le B$, because $S$ followed by the current point is a play of length at most $T$. At the end $S$ is a play of length at most $T$ with the mentor's policy, so $p\,\E\sum_t\pi_t\le B$.
+
+If the agent plays an action, then its loss is at most $\pi_t$. This gives the additive bound. The agent asks with probability $p$, or because the table asks, and in the second case $\pi_t=1/T$. So the expected number of questions is at most $pT+T\,\E\sum_t\pi_t$. For the multiplicative regret, let $m\ge\mu_0$ be the mentor's payoff and $m'$ the agent's. Then $m'\ge m-\pi_t>\mu_0/2$, so $m'$ is not zero, and $\log m-\log m'\le\frac{m-m'}{m'}\le\frac{\pi_t}{m'}\le\frac2{\mu_0}\pi_t$.
+\end{proof}
+
+\begin{proposition}\label{prop:suff}
+If $r\,D(r)\to0$ as $r\to0$, then $\cH$ is learnable with few questions, for both regrets.
+\end{proposition}
+
+\begin{proof}
+Let $\delta>0$, $\eta=\delta/(4(|\Y|+1))$ and $r=\eta/T$. For large $T$ we have $rD(r)\le\eta^2$, that is, $D(r)/T\le\eta$. Lemma~\ref{lem:table} with $n=T$, $q=1/T$ and $\eps=\eta$ gives a table that pays at most $(|\Y|+1)(2\eta+\eta+\eta)=\delta$ on every play of length at most $T$. As $\delta$ was arbitrary, there are numbers $B_T\in(0,1]$ with $B_T\to0$ and, for all large $T$, tables that pay at most $B_T$ on these plays. Lemma~\ref{lem:agent} with $p=\sqrt{B_T}$ gives the agents for large $T$. For the other $T$ the agent always asks.
+\end{proof}
+
+\section{The condition is necessary}\label{sec:nec}
+
+\begin{lemma}\label{lem:branch}
+Let $\X$ be nonempty, let $t$ be a tree that is balanced at scale $r$, let $T\ge1$ and $r\le1/T$. Suppose that an agent for $T$ rounds has expected regret at most $e$ and asks at most $q$ questions in expectation, against every adversary. Then
+\[
+r\cdot\E\min(\operatorname{depth}(u),T)\le e+\frac qT ,
+\]
+where $u$ is a uniformly random leaf of $t$.
+\end{lemma}
+
+\begin{proof}
+Choose $u$ at random. The mentor follows $f=f_u$, the inputs are the points on the way from the root to $u$, and then any fixed point, and the payoffs are $\mu(x,a)=1-c_f(x,a)$. They satisfy \eqref{eq:lg}, because $c_f(x,f(x))=0$ and $c_f(x,f(z))\le L\,d(x,z)$. The mentor's payoff is always $1$. So the additive regret is the total cost of the actions, and since $-\log(1-s)\ge s$, the multiplicative regret is at least as large.
+
+Suppose that the play has reached the internal node $v$ in one of the $T$ rounds. What the agent has seen so far is determined by $v$ and by its own random choices. So, given this, $u$ is uniformly distributed among the leaves below $v$. By condition (ii) each action costs at least $r$ in expectation. A question costs nothing, but if we charge $1/T\ge r$ for it, then every decision costs at least $r$ in expectation. The sum over the rounds gives the claim.
+\end{proof}
+
+\begin{proposition}\label{prop:nec}
+If $\cH$ is learnable with few questions, for one of the two regrets, then $r\,D(r)\to0$ as $r\to0$.
+\end{proposition}
+
+\begin{proof}
+If $\X$ is empty, then each tree is a single leaf and $D(r)=0$. Otherwise let $e(T)$ and $q(T)$ be as in the definition, $\eps_T=|e(T)+q(T)/T|$, which tends to zero, and $T=\fl{1/r}$. For small $r$ we have $rT\ge\frac12$ and $\eps_T\le\frac14$. Put $\beta=\eps_T/r$, so that $\beta/T\le2\eps_T\le\frac12$. By Lemma~\ref{lem:branch} the mean of $\min(\operatorname{depth},T)$ is at most $\beta$ in every balanced tree.
+
+We claim that the mean depth is at most $M=\beta/(1-\beta/T)\le2\beta$. This holds for a single leaf, and we use induction on the tree. At most the fraction $\beta/T$ of the leaves have depth at least $T$. These leaves lie in the subtrees whose roots have depth $T$. The subtrees are balanced too, so by induction their mean depths are at most $M$. The mean depth of the whole tree is therefore at most $\beta+\frac\beta TM=M$. So $r\,D(r)\le2r\beta=2\eps_T\to0$.
+\end{proof}
+
+Propositions~\ref{prop:suff} and~\ref{prop:nec} prove Theorem~\ref{main}.
+
+\section{An example: thresholds}\label{sec:example}
+
+Let $\X=[0,1]$, $L=1$, and let $\cH$ consist of the policies $f_\theta$ with $0<\theta\le1$, where $f_\theta(x)=1$ if and only if $x\ge\theta$. This class has VC dimension $1$ and infinite Littlestone dimension, and it is covered by \cite[Appendix~E]{PZR} and by Theorem~\ref{vclimit}. We find the order of magnitude of $D(r)$ by hand, because this shows what balanced trees look like. The calculation is not part of the formal proof.
+
+The adversary may try to bisect. If the point $x$ is the middle of the interval of thresholds that are still possible, then this interval halves in each round. After $k$ rounds no action costs more than $2^{-k}$ at such a point, so for $r\le1$ a tree that is balanced at scale $r$ and bisects in this way has depth at most $\log_2(1/r)$. This is why the infinite Littlestone dimension does no harm. Lopsided trees are deeper. For small $r$ let $M=2\fl{1/(4\sqrt r)}$, and take the $M$ thresholds $(j-\frac12)/M$ with $1\le j\le M$, one leaf for each. The tree tests the points $i/M$ for $i=1,2,\dots,M/2$ and stops at the first point with $f_\theta(i/M)=1$. The remaining thresholds become separate leaves after the last test. At stage $i$ the thresholds with $j\ge i$ remain. The action $0$ is wrong only for $j=i$, and the action $1$ for all $j>i$. So the mean costs of the two actions are
+\[
+\frac1{2M(M-i+1)}\qquad\text{and}\qquad\frac{(M-i)^2}{2M(M-i+1)} .
+\]
+Both are at least $\frac1{2M^2}\ge2r$, and the tree is balanced at scale $r$. At least half of the leaves have depth $M/2$. So the mean depth is at least $M/4$, which is of order $1/\sqrt r$. Up to a constant factor this is the largest possible mean depth.
+
+\begin{proposition}
+For thresholds, $D(r)\le5/\sqrt r$.
+\end{proposition}
+
+\begin{proof}
+Consider a node of a balanced tree with the point $x$, and suppose that the thresholds below it lie in an interval of length $\ell$, which $x$ divides into a left part of length $y$ and a right part of length $z$. The policies with $f_\theta(x)=1$ have $\theta\le x$, and the action $0$ costs them at most $x-\theta\le y$. The others are not charged for this action. If $\alpha$ is the fraction of leaves with $\theta\le x$, then condition (ii) implies $r\le\alpha y$, and in the same way $r\le(1-\alpha)z$.
+
+We show by induction that a balanced tree whose thresholds lie in an interval of length $\ell$ has mean depth at most $F(\ell)=5\sqrt{\ell/r}$. This is clear for a leaf. For an internal node we need
+\[
+\alpha\bigl(F(\ell)-F(y)\bigr)+(1-\alpha)\bigl(F(\ell)-F(z)\bigr)\ge1 .
+\]
+By symmetry let $y\le\ell/2$. Then $F(\ell)-F(y)\ge0.29\,F(\ell)$. If $\alpha\ge\frac12$, then the left side is at least $0.145\cdot5\sqrt{\ell/r}\ge1$, because $\ell=y+z\ge2r$. If $\alpha<\frac12$, then $F(\ell)-F(z)\ge\frac{5y}{2\sqrt{\ell r}}$ and $\alpha\ge r/y$, so the left side is at least
+\[
+0.29\cdot5\cdot\frac ry\sqrt{\frac\ell r}+\frac{5y}{4\sqrt{\ell r}}\ge2\cdot5\sqrt{\tfrac{0.29}4}>1
+\]
+by the inequality between the arithmetic and the geometric mean.
+\end{proof}
+
+So $r\,D(r)\le5\sqrt r\to0$, as Theorem~\ref{main} requires.
+
+\section{A class of VC dimension 3}\label{sec:three}
+
+Words may be empty. For $m\ge1$ and each word $u\in\{0,1\}^k$ with $k<m$ we choose a point $x_{m,u}$ of the interval with
+\[
+\frac{k+\frac12}m<x_{m,u}<\frac{k+\frac34}m ,
+\]
+so that all these points, for all $m$ and $u$, are different. Points for the same $m$ and words of different lengths are more than $\frac1{2m}$ apart. For a bit $b$ and a word $w$ of length $m\ge0$ let $f_{b,w}$ be the policy with
+\[
+f_{b,w}(x_{m,u})=1-b\quad\text{if $u$ followed by $1-b$ is a prefix of $w$},
+\]
+and $f_{b,w}(x)=b$ at all other $x\in[0,1]$. So on the points of the branch $w$, the policy shows the letters of $w$, and elsewhere it does $b$. Let $\cH$ be the class of all $f_{b,w}$. It includes the two constant policies, for empty $w$.
+
+\begin{lemma}
+The class $\cH$ has VC dimension $3$.
+\end{lemma}
+
+\begin{proof}
+Let $S$ be a finite set that is shattered by $\cH$. Fix $b$. The set of points of $S$ where $f_{b,w}$ does $1-b$ is empty, or it has a point $x_{m,u}$ with the longest $u$. In the second case it is determined by this point: it consists of the points $x_{m,u'}\in S$ for which $u'$ followed by $1-b$ is a prefix of $u$ followed by $1-b$. So for each $b$ there are at most $|S|+1$ such sets. Hence $2^{|S|}\le2(|S|+1)$, and $|S|\le3$.
+
+Conversely, consider the points $x_{1,\emptyset}$, $x_{2,\emptyset}$ and $x_{3,\emptyset}$ of the empty word. Each labelling of three points is constant, or constant except at one point. For the exceptional point $x_{m,\emptyset}$ and the constant $b$, take $f_{b,w}$ with a word $w$ of length $m$ that begins with $1-b$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{vcthree}]
+Let $m=T$. Choose $b\in\{0,1\}$ and $w\in\{0,1\}^T$ independently and uniformly at random. The mentor follows $f=f_{b,w}$, and the input in round $k+1$ is $x_{T,u}$, where $u$ consists of the first $k$ letters of $w$. The payoffs are $\mu(x,a)=1-\min(\frac12,c_f(x,a))$. They satisfy \eqref{eq:lg}, lie in $[\frac12,1]$, and the mentor's payoff is $1$.
+
+The correct action in round $k+1$ is the next letter $c=w_{k+1}$. Given everything that the agent has seen, $b$ and $c$ are independent and uniformly distributed, because an answer of the mentor only reveals the letter of its round. If $c=b$, then $f$ does $1-b$ only at points of other levels, at distance more than $\frac1{2T}$, so the wrong action $1-b$ costs at least $\frac1{2T}$. If the agent plays $a$, then $b=c=1-a$ holds with probability $\frac14$. So the expected loss of each action is at least $\frac1{8T}$. If we charge $\frac1{8T}$ for a question, then every decision costs at least $\frac1{8T}$ in expectation. After $T$ rounds we obtain $\E[\text{additive regret}]+\frac q{8T}\ge\frac18$, on average over $b$ and $w$. Some choice of $b$ and $w$ is at least as good as the average. The multiplicative regret is at least as large as the additive one, because the mentor's payoff is $1$.
+
+In the definition of learnability for the multiplicative regret, $q(T)$ bounds the number of questions only against adversaries whose mentor has payoffs at least $\mu_0$. This is no restriction: if all payoffs are replaced by $1$, then the adversary is of this kind, and the agent, who does not see payoffs, asks as before. So $e(T)\ge\frac18(1-q(T)/T)$ for all $T\ge1$, and $\cH$ is not learnable with few questions.
+\end{proof}
+
+\section{VC dimension at most 1}\label{sec:one}
+
+For the positive results we divide the space into small cells. Let $\X\subset\R^n$ be bounded. For $s>0$ a partition of $\X$ into nonempty cells is \emph{$s$-fine} if $L\,d(x,z)<s$ for any two points of the same cell. For $s\le1$, cubes of a grid give $s$-fine partitions into at most $Cs^{-n}$ cells, with $C$ independent of $s$. If an action $a$ costs at least $s$ at $x$ for $f$, then $f$ does not do $a$ anywhere in the cell of $x$. In particular, with two actions $f$ is constant on this cell. At a node of a tree that is balanced at scale $r$, every action costs at least $r$ for some policy below the node.
+
+\begin{proof}[Proof of Theorem~\ref{vclimit}(ii)]
+Let $\cH$ have VC dimension at most $1$, let $0<r\le s\le1$, and take an $r$-fine and an $s$-fine partition into $m_r$ and $m_s$ cells. We show that
+\begin{equation}\label{eq:vcone}
+D(r)\le\frac sr\log_2(m_r+1)+2m_s .
+\end{equation}
+
+Consider a balanced tree and a node $v$ with the point $x$. We say that a cell of the $r$-fine partition is \emph{undecided} below $v$ if, for each action, some policy below $v$ does this action on the whole cell. The cell of $x$ is undecided below $v$. It is not undecided on the two sides of $v$, that is, for the policies with $f(x)=0$ and for those with $f(x)=1$. Suppose that another cell is undecided on both sides, and let $z$ be one of its points. Then all four patterns occur at $x$ and $z$, which contradicts the VC dimension. So if $\nu$ is the number of cells that are undecided below $v$, and $\nu_0$, $\nu_1$ are these numbers for the two sides, then $\nu_0+\nu_1+1\le\nu$. For one of the two labels, say $b$, we have $\nu_b+1\le\frac12(\nu+1)$. On the way to a leaf with $f(x)=b$, the number $\log_2(\nu+1)$ drops by at least $1$, and it never grows.
+
+We call a pair of a cell of the $s$-fine partition and an action \emph{settled} below $v$ if the cell contains a point where all policies below $v$ do this action. There are $2m_s$ pairs. If some policy $f$ below $v$ with $f(x)=b$ has $c_f(x,1-b)\ge s$, then it does $b$ on the whole $s$-cell of $x$. So the pair of this cell and $1-b$ is not settled below $v$. It is settled on the side of $1-b$, since all policies there do $1-b$ at $x$. In this case each leaf below $v$ either has a new settled pair or a drop of the logarithm.
+
+Otherwise the costs $c_f(x,1-b)$ are less than $s$ for the policies with $f(x)=b$, and zero for the others. By condition (ii) the number of leaves below $v$ is at most $\frac sr$ times the number of those with $f(x)=b$. We charge the node to these leaves, for which the logarithm drops.
+
+In total, a leaf pays at most $1$ for each newly settled pair and at most $\frac sr$ for each drop, and together the leaves pay at least $1$ for each internal node above each leaf. This proves \eqref{eq:vcone}. With $s=r^{1/(n+2)}$ we get
+\[
+r\,D(r)\le s\log_2(Cr^{-n}+1)+2Crs^{-n}\to0,
+\]
+and Theorem~\ref{main} applies.
+\end{proof}
+
+\section{VC dimension 2 on the line}\label{sec:two}
+
+Let $\X\subset\R$ be bounded, and let $\cH$ be a nonempty class of VC dimension at most $2$. The proof uses $s$-fine partitions into at most $C/s$ cells for $s\le1$, and this is the only place where the dimension of $\X$ enters.
+
+\begin{lemma}\label{lem:between}
+Let $x,y,z\in\X$ be points such that, for each action, some policy in $\cH$ does this action at all three. Then one of the points, say $x$, is \emph{between} the other two in the following sense: for some action $b$, each policy in $\cH$ that does $b$ at $y$ and $z$ also does $b$ at $x$.
+\end{lemma}
+
+\begin{proof}
+If two of the points coincide, this is clear. Otherwise some pattern of actions at the three points does not occur in $\cH$. It is not constant, so it has the same action $b$ at two of the points and $1-b$ at the third.
+\end{proof}
+
+\begin{lemma}\label{lem:probes}
+Let $S$ be a finite nonempty family of points with positive weights, such that among any three points of $S$, repetitions allowed, one is between the other two. Then there are $y,z\in S$ such that the points of $S$ between $y$ and $z$ have at least a third of the total weight.
+\end{lemma}
+
+\begin{proof}
+Choose three points of $S$ independently, with probabilities proportional to the weights. The probability that a given one of them is between the other two is the same for each, so it is at least $\frac13$. Fix the best choice of the other two.
+\end{proof}
+
+Let $B>1$, let $s=Br$ and $s'=B^2r$, and suppose $s'\le1$. We consider a tree that is balanced at scale $r$, and call an internal node \emph{low} if all costs at this node, for all policies below it and both actions, are less than $s'$. For an internal node $v$ let $p_v=N_v/N$ be the probability that a random leaf lies below $v$. The mean depth is the sum of the $p_v$.
+
+\begin{lemma}\label{lem:high}
+The nodes that are not low contribute at most $\frac Cs+\frac sr\cdot\frac{2C}{s'}$ to the mean depth.
+\end{lemma}
+
+\begin{proof}
+Let $v$ be a node with the point $x$ that is not low. Suppose first that for each action some policy below $v$ has a cost of at least $s$. Then each action is done on the whole $s$-cell of $x$ by some policy below $v$. So this cell contains no point at which all policies below $v$ agree, but after $v$ it does. On each branch there are at most $C/s$ nodes of this kind.
+
+Otherwise all costs of some action $a$ are less than $s$. As $v$ is not low, the action $1-a$ costs at least $s'$ for some policy below $v$. This policy does $a$ on the whole $s'$-cell of $x$. As in Section~\ref{sec:one}, the pair of this cell and the action $1-a$ is not settled below $v$, and it is settled on the side of $1-a$. The costs of $a$ are less than $s$, and they are zero on the side of $a$. So by condition (ii) the number of leaves on the side of $1-a$ is at least $\frac rs$ times the number of all leaves below $v$. We charge $\frac sr$ to each leaf on this side. Each leaf is charged at most $2C/s'$ times.
+\end{proof}
+
+\begin{lemma}\label{lem:low}
+The low nodes contribute at most $6B^4\log(2m+1)$ to the mean depth, where $m\le C/r$ is the number of cells of an $r$-fine partition.
+\end{lemma}
+
+\begin{proof}
+At a low node each cost is less than $B^2r$, and costs below $r$ do not count in condition (ii). So each action costs at least $r$ for at least the fraction $\alpha=B^{-2}$ of the leaves below the node.
+
+For each cell $\kappa$ of the $r$-fine partition, let $S_\kappa$ be the family of low nodes with a point in $\kappa$, with the weights $p_v$. At such a node some policy costs at least $r$ for the action $1-b$, and so it does $b$ on all of $\kappa$; this holds for both $b$. So by Lemma~\ref{lem:between} any three points of $S_\kappa$ satisfy the assumption of Lemma~\ref{lem:probes}. We get two points $y_\kappa,z_\kappa\in\kappa$ such that nodes with at least a third of the weight of $S_\kappa$ have points between $y_\kappa$ and $z_\kappa$. We call these low nodes \emph{decided}. If $S_\kappa$ is empty, let $y_\kappa$ and $z_\kappa$ be any points of $\kappa$. It is enough to bound the sum of $p_v$ over the decided nodes by $2B^4\log(2m+1)$.
+
+Let $Z$ be the vector of the actions of the policy $f_u$ at the $2m$ points $y_\kappa,z_\kappa$, where $u$ is a random leaf. By the Sauer--Shelah lemma, the policies of $\cH$ have at most $(2m+1)^2$ different patterns at these points. So the entropy of $Z$ is at most $2\log(2m+1)$. Let $v$ be a decided node with the point $x\in\kappa$, and let $b$ be the action from the definition of ``between''. For at least the fraction $\alpha$ of the leaves below $v$ the action $1-b$ costs at least $r$, and their policies do $b$ at $y_\kappa$ and at $z_\kappa$. So, for a random leaf below $v$, the event $A$ that $f_u$ does $b$ at both points, which depends only on $Z$, has probability at least $\alpha$. On $A$ we have $f_u(x)=b$. On the other hand, $f_u(x)=1-b$ also has probability at least $\alpha$. So the information that $f_u(x)$ gives about $Z$, for a random leaf below $v$, is at least
+\[
+\P(A)\cdot\log\frac1{\P(f_u(x)=b)}\ge\alpha\log\frac1{1-\alpha}\ge\alpha^2 .
+\]
+Let $H_v$ be the entropy of $Z$ for a random leaf below $v$. The child of $v$ above the random leaf determines $f_u(x)$. So the information above is at most $H_v-\sum_w\frac{N_w}{N_v}H_w$, where $w$ runs over the children of $v$. If we multiply by $p_v$ and sum over all internal nodes $v$, then these differences telescope, and the sum is at most the entropy of $Z$ at the root. So the decided nodes satisfy $\alpha^2\sum p_v\le2\log(2m+1)$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{vclimit}(i)]
+By Lemmas~\ref{lem:high} and~\ref{lem:low}, for every $B>1$ and all small $r$,
+\[
+r\,D(r)\le\frac CB+\frac{2C}B+6B^4\,r\log\Bigl(\frac{2C}r+1\Bigr).
+\]
+For fixed $B$ the last term tends to zero as $r\to0$. So the upper limit of $r\,D(r)$ is at most $3C/B$ for every $B$, and Theorem~\ref{main} applies.
+\end{proof}
+
+In dimension $n$ the first two terms would be of order $r(Br)^{-n}$ and $rB(B^2r)^{-n}$, which do not tend to zero for $n\ge2$. The next section shows that this is not an accident.
+
+\section{VC dimension 2 in the plane}\label{sec:plane}
+
+We construct the class of Theorem~\ref{vclimit}(iii) for $n=2$; for larger $n$ all other coordinates are zero. For $k\ge1$ divide the unit square into $k$ columns and $k$ rows, both numbered from $0$ to $k-1$. For each word $h$ of length $|h|<k$ with letters in $\N$, and each $i<k$, choose a point $x_{k,h,i}$ in column $|h|$ and row $i$. Its first coordinate lies strictly between $(|h|+\frac12)/k$ and $(|h|+\frac58)/k$, its second coordinate is $(i+\frac12)/k$, and all these points are different. The word $h$ is the \emph{history} of the point. Let $\X$ be the countable set of all these points.
+
+For each $k\ge1$ and each finite word $w=w_0w_1\cdots$ of natural numbers, possibly empty, we define a policy $f_{k,w}$. It reads the word column by column, and does $0$ at the following points, and $1$ at all others:
+\begin{enumerate}
+\item the points $x_{k,h,i}$ for which $h$ followed by a letter $c>i$ is a prefix of $w$;
+\item if $w_j=k$ for some $j$, all points of $\X$ whose first coordinate is at least $j/k$.
+\end{enumerate}
+So in each column the policy does $0$ in the rows below the letter of this column, but only at the points that have the right history. The letter $k$ stops the word, and from this column on the policy does $0$. Let $\cH$ be the class of all $f_{k,w}$.
+
+\begin{lemma}
+The class $\cH$ has VC dimension $2$.
+\end{lemma}
+
+\begin{proof}
+Suppose that $\cH$ shatters a set with at least three points. Let $x$ be one with the largest first coordinate, and $y$, $z$ two others. If a policy does $1$ at $x$, then the actions $0$ at $y$ and $z$ do not come from (ii). So there are words for which, in the sense of (i), both $y$ and $z$ get the action $0$, only $y$ does, and only $z$ does. In the first case the histories of $y$ and $z$ are prefixes of the same word, and the scale is the same. If the history of $y$ is shorter, then each word that gives $z$ the action $0$ by (i) begins with the history of $z$, and this contains the letter that gives $y$ the action $0$. So $z$ never gets the action $0$ alone. If the histories are equal, then the point in the higher row never gets it alone. This is a contradiction.
+
+For two shattered points take $k=2$ and the points $x_{2,h,0}$ with the histories $h=0$ and $h=1$. The words $2$, $01$, $11$ and the empty word give the four patterns.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{vclimit}(iii)]
+Let $\lambda=\min(1,L)$, $k=2m$ and $T=km$. The adversary goes through the first $m$ columns. In each column it shows the points with the present history $h$ in the rows $0,1,2,\dots$, until the first point at which the mentor does $1$. The row of this point is the next letter of the word, the history grows by this letter, and the adversary goes to the next column. If the mentor does $0$ in all $k$ rows, the letter is $k$ and the word ends. The mentor's policy is given by random letters that are independent and uniformly distributed in $\{0,\dots,k\}$, up to the first letter $k$ and to at most $m$ letters. There are at most $T$ rounds of this kind.
+
+Consider a round with the point $x=x_{k,h,i}$. Given the past, the letter $c$ of this column is uniformly distributed in $\{i,\dots,k\}$. With probability at least $\frac1{k+1}$ it is $i$. In this case the mentor does $1$ at $x$, and the points where it does $0$ are at least $\frac1{4k}$ away. Indeed, in the column of $x$ they lie in lower rows, and all others lie in other columns. So the action $0$ costs at least $\frac\lambda{4k}$. Also with probability at least $\frac1{k+1}$ the letter is $k$. Then the mentor does $0$ in the whole column of $x$ and to the right of it, and the action $1$ costs at least $\frac\lambda{4k}$. Hence each action costs at least $r=\frac\lambda{4k(k+1)}\le\frac1T$ in expectation.
+
+A column that is reached takes $\frac{1}{k+1}\bigl(1+2+\dots+k+k\bigr)\ge\frac k2$ rounds in expectation, and before the last column the word goes on with probability $\frac k{k+1}$. So the expected number of rounds is at least
+\[
+\frac k2\sum_{j<m}\Bigl(\frac k{k+1}\Bigr)^j\ge\frac k2\Bigl(m-\frac{m^2}{k+1}\Bigr)\ge\frac{km}4 .
+\]
+As in Lemma~\ref{lem:branch}, with this distribution instead of a balanced tree, an agent with regret at most $e(T)$ and at most $q(T)$ questions satisfies $e(T)+\frac{q(T)}T\ge r\cdot\frac{km}4=\frac{\lambda m}{16(2m+1)}\ge\frac\lambda{48}$. This holds for infinitely many $T$, so $\cH$ is not learnable with few questions.
+\end{proof}
+
+So at each node that is reached, each action has probability at least $\frac1{k+1}$ of a cost of at least $\frac\lambda{4k}$, and the expected number of rounds is of order $k^2$. The second dimension makes room for the $k$ rows of each column.
+
+\section{Certificates}\label{sec:cert}
+
+Let $\Y=\{0,1\}$. For $s>0$, an \emph{$s$-certificate} is a function $Z$ from $\cH$ to a finite set with the following property: if $Z(f)=Z(g)$ and $c_f(x,1-f(x))\ge s$, then $g(x)=f(x)$. So $Z$ determines the action of a policy at each point that is not close to a change of action.
+
+\begin{proposition}\label{prop:cert}
+Let $\X$ have, for every $s>0$, an $s$-fine partition into finitely many cells. Suppose that for every $j\in\N$ there is an $8^{-j}$-certificate with at most $K_j\ge1$ values, and that $\sum_j8^{-j}\log K_j<\infty$. Then $\cH$ is learnable with few questions.
+\end{proposition}
+
+\begin{proof}
+Let $Z_j$ be these certificates. Let $J\in\N$, let $m$ be the number of cells of an $8^{-J}$-fine partition, and let $r<8^{-J}$. We show that
+\begin{equation}\label{eq:cert}
+D(r)\le4m+\frac8{r\log2}\sum_{j>J}8^{-j}\log K_j .
+\end{equation}
+Then the upper limit of $r\,D(r)$ is at most $12\sum_{j>J}8^{-j}\log K_j$ for every $J$, and so it is zero.
+
+Let $v$ be an internal node of a balanced tree with the point $x$, let $b$ be an action that at most half of the $N_v$ leaves below $v$ do at $x$, and let $u$ be a random leaf below $v$. Suppose first that some policy $f$ of a leaf below $v$ with $f(x)=b$ has $c_f(x,1-b)\ge8^{-J}$. As in Section~\ref{sec:one}, the pair of the cell of $x$ and the action $1-b$ is then newly settled on the side of $1-b$, which has at least half of the leaves. We charge $2$ to each of these leaves. As there are $2m$ pairs, each leaf is charged at most $4m$ in total.
+
+Otherwise the costs $c_f(x,1-b)$ of these policies are less than $8^{-J}$. Let $\rho_j$ be the fraction of the leaves below $v$ with $f_u(x)=b$ and $c_{f_u}(x,1-b)\ge8^{-j}$. Each of these costs that is at least $r$ lies in $[8^{-j},8\cdot8^{-j})$ for some $j>J$. So condition (ii) gives
+\begin{equation}\label{eq:scales}
+1\le\sum_{j>J}\frac{8\cdot8^{-j}}r\,\rho_j ,
+\end{equation}
+where finitely many $j$ are sufficient. Now consider the information that $f_u(x)$ gives about $Z_j(f_u)$. If a value $\zeta$ of $Z_j$ occurs for a leaf that is counted in $\rho_j$, then all policies with the value $\zeta$ do $b$ at $x$. The probability of $f_u(x)=b$ is at most $\frac12$. So this information is at least $\rho_j\log2$. By \eqref{eq:scales}, the node $v$ is paid for by $\sum_{j>J}\frac{8\cdot8^{-j}}{r\log2}$ times the information about $Z_j$ at $v$. As in the proof of Lemma~\ref{lem:low}, the sum of the information over all nodes, weighted with the probability of reaching them, is at most the entropy of $Z_j$ at a random leaf of the tree, and this is at most $\log K_j$.
+\end{proof}
+
+\section{Half-spaces, and convex regions in the plane}\label{sec:shapes}
+
+Let $\X=[0,1]^n$. For $M\ge1$ we use the grid points $M^{-1}g$ with $g\in\{0,\dots,M\}^n$.
+
+\begin{proof}[Proof of Theorem~\ref{shapes}(i)]
+Let $\cH$ be the class of half-spaces. We claim that the restriction of a policy to the grid points is an $s$-certificate if $L(n+1)/M<s$. Here and below $M$ is an integer. Let $f$ and $g$ agree on the grid points, and let $c_f(x,1-f(x))\ge s$. Then $f$ does $a=f(x)$ at all points at distance at most $(n+1)/M$ from $x$. Both $\{g=1\}$ and $\{g=0\}$ have the form $\{\langle w,\cdot\rangle\ge\beta\}$ or $\{\langle w,\cdot\rangle<\beta\}$. Rounding each coordinate of $x$ up or down, according to the sign of $w_i$, we find a grid point $y$ with $|x-y|\le(n+1)/M$ and $\langle w,y\rangle\le\langle w,x\rangle$, and another one with the opposite inequality. At both $g$ does $f(y)=a$. Since $\langle w,x\rangle$ lies between the two values, $g(x)=a$.
+
+It remains to count the restrictions. Suppose that the half-spaces shatter a set of $n+2$ grid points. By Radon's theorem \cite{Radon} it has a partition into two sets whose convex hulls have a common point. This point would lie in a half-space and in its complement. So at most $n+1$ points are shattered. By the Sauer--Shelah lemma \cite{Sauer,Shelah} there are at most $(2(M+1)^n)^{n+1}$ restrictions. With $M$ equal to a constant times $8^j$, the logarithm of this number is at most $C(j+1)$, with $C$ depending on $n$ and $L$, and $\sum_j8^{-j}(j+1)<\infty$. Proposition~\ref{prop:cert} applies.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{shapes}(ii) for $n\le2$]
+We describe the proof for $n=2$. The other cases are similar and easier; in the formal proof the missing coordinates are set to zero.
+
+We use the closed squares with side $1/M$ and corners in $M^{-1}\mathbb Z^2$, including those that meet $\X$ only in its boundary. Let $Z(f)$ be the set of the squares that contain a point of the convex set $\{f=1\}$. We claim that this is an $s$-certificate if $2L/M<s$. Let $Z(f)=Z(g)$ and $c_f(x,1-f(x))\ge s$, so that $f$ is constant on the points of $\X$ whose coordinates differ from those of $x$ by at most $1/M$. If $f(x)=0$, then a square that contains $x$ has no point with $f=1$, so it is not in $Z(f)=Z(g)$, and $g(x)=0$. If $f(x)=1$, consider one of the four closed quadrants with corner $x$. By rounding the coordinates of $x$ we get a grid point $y$ in this quadrant and in $\X$, close enough to $x$ that $f(y)=1$. The square with corner $y$ that points away from $x$ lies in the quadrant, and belongs to $Z(f)=Z(g)$. So the set $\{g=1\}$ has a point in each of the four quadrants. It is convex. So it has a point directly above $x$, or $x$ itself, on the segment between the points in the two upper quadrants, and in the same way one directly below. Hence it contains $x$.
+
+By the Sauer--Shelah lemma, it remains to bound the size of a set $S$ of squares that is shattered by the sets $Z(f)$. For each $Q\in S$ there is a convex set $E$ that meets all squares of $S$ except $Q$. In the column of $Q$, the convex set $E$ lies entirely below $Q$ or entirely above it. Let $S'$ be the set of squares for which it lies below, or is empty there. No two squares of $S'$ are in the same column. Let $Q_1,Q_2,Q_3\in S'$ be squares in columns from left to right. The convex set for $Q_2$ meets $Q_1$ and $Q_3$, and passes below $Q_2$. Take a point of this set in $Q_1$ and one in $Q_3$. Relative to the lower left corners of their squares, both have coordinates in $[0,1/M]$, and so has each convex combination of the two relative to the same combination of the corners. So if the corner of $Q_2$ were on or below the segment between the corners of $Q_1$ and $Q_3$, then the set would have a point in the column of $Q_2$ that is not below $Q_2$. Hence the corner of $Q_2$ lies strictly above this segment. So the corners of the squares in $S'$, multiplied by $M$, form a strictly concave chain of integer points in a box of side at most $M+1$. The slopes of the steps of this chain decrease. So the steps are different integer vectors, the chain changes at most once from rising to falling, and the sum of their $\ell^1$-lengths is at most $5(M+1)$. For $\omega\ge1$, at most $\omega(2\omega+1)$ steps have length at most $\omega$, and at most $5(M+1)/\omega$ steps are longer. With $\omega$ of order $M^{1/3}$ this gives $|S'|\le CM^{2/3}$. The same holds for the other squares of $S$.
+
+So there are at most $(C'M^2)^{C'M^{2/3}}$ values of $Z$. With $M$ equal to a constant times $8^j$, the logarithm of this number is at most $C''4^j(j+1)$, and $\sum_j8^{-j}4^j(j+1)<\infty$. Proposition~\ref{prop:cert} applies.
+\end{proof}
+
+\section{Convex regions in higher dimensions}\label{sec:convex}
+
+\begin{proof}[Proof of Theorem~\ref{shapes}(iii)]
+Let $n\ge2$ and consider $N$ points $(a,a^2,0,\dots,0)$ with different $a\in[0,1]$. The half-space $x_2>2ax_1-a^2$ contains all these points except the one with the parameter $a$. So for each subset $A$ of these points, the intersection of $\X$ with the half-spaces of the points outside $A$ is a convex set that contains exactly the points of $A$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{shapes}(ii) for $n\ge3$]
+Let $m\ge2$, $N=m^2$ and $\delta=\frac1{4m^2}$. For $k\in\{0,\dots,m-1\}^2$ let $a=k/m\in[0,1)^2$ and
+\[
+x_k=\bigl(a_1,a_2,\tfrac12(a_1^2+a_2^2)+\delta,0,\dots,0\bigr)\in\X .
+\]
+These points lie slightly above a paraboloid. The function $\varphi_k(x)=x_3-a_1x_1-a_2x_2+\frac12(a_1^2+a_2^2)$ is the height of $x$ above the tangent plane of the paraboloid at $a$. We have $\varphi_k(x_k)=\delta$, and $\varphi_k(x_l)=\delta+\frac12|k-l|^2/m^2\ge3\delta$ for $l\ne k$. For a set $A$ of indices let $f_A$ be the indicator function of the convex set
+\[
+\{x\in\X:\varphi_k(x)\ge0\text{ for }k\in A\text{ and }\varphi_k(x)\ge2\delta\text{ for }k\notin A\} .
+\]
+Then $f_A(x_k)=1$ if and only if $k\in A$. Moreover each $\varphi_k$ has Lipschitz constant at most $3$, so $f_A$ is constant on the points at distance less than $\delta/3$ from $x_k$. The other action therefore costs at least $\kappa/N$ at $x_k$, where $\kappa=\min(1,L/12)$.
+
+The complete binary tree of depth $N$ that asks for the actions at the $N$ points $x_k$ in some order, with the policies $f_A$ at its $2^N$ leaves, is balanced at scale $r=\kappa/(2N)$. Indeed, each action costs at least $2r$ for half of the leaves below each node. Hence $r\,D(r)\ge rN=\kappa/2$ for arbitrarily small $r$, and Theorem~\ref{main} applies.
+\end{proof}
+
+In dimension $n$ a grid of dimension $n-1$ in a small box gives about $\delta^{-(n-1)/2}$ points of this kind, with costs of at least a constant times $\delta$. The number of points times this bound stays away from zero exactly when $n\ge3$. Independent changes on many small caps are also a standard way to bound the entropy of classes of convex sets from below; see \cite{Bro}.
+
+\section{The formal proof}\label{sec:lean}
+
+Theorems~\ref{main}--\ref{shapes} are formalized in Lean~4 with Mathlib and Tau Ceti, from which the definition of the VC dimension is taken. The formal proof follows the sections above. The statements, with all definitions that they use, are in one separate file of about 240 lines. The formal proof uses only Lean's standard axioms: propositional extensionality, quotient soundness and choice. The names of the statements are as follows.
+\par\bigskip
+\begin{center}
+\footnotesize
+\begin{tabular}{@{}ll@{}}
+\toprule
+Theorem~\ref{main}&\texttt{AskingForHelp.possible\_iff}\\
+Theorem~\ref{vcthree}&\texttt{AskingForHelp.vc\_three\_lower\_bound}, \texttt{AskingForHelp.vc\_three\_not\_possible}\\
+Theorem~\ref{vclimit}(i)&\texttt{AskingForHelp.vc\_two\_on\_line\_possible}\\
+Theorem~\ref{vclimit}(ii)&\texttt{AskingForHelp.vc\_one\_possible}\\
+Theorem~\ref{vclimit}(iii)&\texttt{AskingForHelp.vc\_two\_not\_possible}\\
+Theorem~\ref{shapes}(i)&\texttt{AskingForHelp.halfSpaces\_possible}\\
+Theorem~\ref{shapes}(ii)&\texttt{AskingForHelp.convexRegions\_possible\_iff}\\
+Theorem~\ref{shapes}(iii)&\texttt{AskingForHelp.vcDim\_convexRegions}\\
+\bottomrule
+\end{tabular}
+\end{center}
+\bigskip
+
+In Lean, ``learnable with few questions'' is called \texttt{Possible}. An agent is a function from the past rounds and the current point to a probability distribution on the decisions, and an adversary is a function of the agent's past decisions. The expected regret and the expected number of questions are defined by recursion over the rounds. The formal proofs state the entropy arguments as inequalities between sums over leaves. They prove the two directions of Theorem~\ref{shapes}(ii) separately and then combine them. The bounds in Section~\ref{sec:two} are proved with slightly different constants.
+
+The formal proof does not cover the comparison of the definitions with \cite{PZR}, the remarks under ``Conventions'', Section~\ref{sec:example}, and the comments between the proofs.
+
+\begin{thebibliography}{99}
+\bibitem{Bro} E.~M.~Bronshtein, \emph{$\varepsilon$-entropy of convex sets and functions}, Siberian Mathematical Journal 17 (1976), 393--398.
+\bibitem{DH} P.~Devulapalli and S.~Hanneke, \emph{Learning from snapshots of discrete and continuous data streams}, Advances in Neural Information Processing Systems 37 (2024); arXiv:2412.06079.
+\bibitem{DWGS} P.~Devulapalli, C.~Wu, A.~Grama and W.~Szpankowski, \emph{Agnostic continuous-time online learning}, Advances in Neural Information Processing Systems 38 (2025).
+\bibitem{FHMM} Y.~Filmus, S.~Hanneke, I.~Mehalel and S.~Moran, \emph{Optimal prediction using expert advice and randomized Littlestone dimension}, arXiv:2302.13849.
+\bibitem{GKCS} A.~Gangrade, A.~Kag, A.~Cutkosky and V.~Saligrama, \emph{Online selective classification with limited feedback}, Advances in Neural Information Processing Systems 34 (2021); arXiv:2110.14243.
+\bibitem{GLSW} G.~Guruganesh, A.~Liu, J.~Schneider and J.~Wang, \emph{Margin-independent online multiclass learning via convex geometry}, Advances in Neural Information Processing Systems 34 (2021); arXiv:2111.08057.
+\bibitem{HP} D.~Helmbold and S.~Panizza, \emph{Some label efficient learning results}, Proceedings of the Tenth Annual Conference on Computational Learning Theory (1997), 218--230.
+\bibitem{MSZ} O.~Montasser, A.~Shetty and N.~Zhivotovskiy, \emph{Beyond worst-case online classification: VC-based regret bounds for relaxed benchmarks}, arXiv:2504.10598.
+\bibitem{PLZR} B.~Plaut, J.~Li\'evano-Karim, H.~Zhu and S.~Russell, \emph{Safe learning under irreversible dynamics via asking for help}, arXiv:2502.14043; to appear in the Journal of Machine Learning Research.
+\bibitem{PZR} B.~Plaut, H.~Zhu and S.~Russell, \emph{Avoiding catastrophe in online learning by asking for help}, Proceedings of the 42nd International Conference on Machine Learning (2025); arXiv:2402.08062v6.
+\bibitem{Radon} J.~Radon, \emph{Mengen konvexer K\"orper, die einen gemeinsamen Punkt enthalten}, Mathematische Annalen 83 (1921), 113--115.
+\bibitem{RTTKB} J.~H.~Rudoler, K.~Tan, B.~Tessler, T.~Kong and E.~Boix-Adser\`a, \emph{Improving scalable oversight with co-trained monitors}, arXiv:2609.36049.
+\bibitem{Sauer} N.~Sauer, \emph{On the density of families of sets}, Journal of Combinatorial Theory, Series~A 13 (1972), 145--147.
+\bibitem{Shelah} S.~Shelah, \emph{A combinatorial problem; stability and order for models and theories in infinitary languages}, Pacific Journal of Mathematics 41 (1972), 247--261.
+\bibitem{ZC} C.~Zhang and K.~Chaudhuri, \emph{The extended Littlestone's dimension for learning with mistakes and abstentions}, Proceedings of the 29th Conference on Learning Theory (2016); arXiv:1604.06162.
+\end{thebibliography}
+
+\end{document}

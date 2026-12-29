@@ -1,0 +1,20 @@
+{
+  "challenge_module": "AskingForHelpChallenge",
+  "solution_module": "AskingForHelp",
+  "theorem_names": [
+    "AskingForHelp.possible_iff",
+    "AskingForHelp.vc_three_not_possible",
+    "AskingForHelp.vc_three_lower_bound",
+    "AskingForHelp.vc_two_on_line_possible",
+    "AskingForHelp.vc_one_possible",
+    "AskingForHelp.vc_two_not_possible",
+    "AskingForHelp.convexRegions_possible_iff",
+    "AskingForHelp.vcDim_convexRegions",
+    "AskingForHelp.halfSpaces_possible"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ]
+}

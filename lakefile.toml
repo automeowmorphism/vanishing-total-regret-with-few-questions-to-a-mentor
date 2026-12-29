@@ -1,0 +1,13 @@
+name = "asking_for_help"
+defaultTargets = ["AskingForHelp"]
+
+[[require]]
+name = "TauCeti"
+git = "https://github.com/TauCetiProject/TauCeti"
+rev = "v4.37.0"
+
+[[lean_lib]]
+name = "AskingForHelp"
+
+[[lean_lib]]
+name = "AskingForHelpChallenge"
